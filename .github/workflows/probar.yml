@@ -28,6 +28,10 @@ jobs:
         with:
           distribution: microsoft
           java-version: '21'
+      - name: Abrir los accesos .bat desde PowerShell 7
+        if: matrix.prueba == 'ciclo'
+        shell: pwsh
+        run: ./pruebas/accesos.ps1
       - name: Encender, medir, respaldar y restaurar
         if: matrix.prueba == 'ciclo'
         shell: powershell
