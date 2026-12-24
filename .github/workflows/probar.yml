@@ -1,0 +1,56 @@
+name: Probar el servidor
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probar:
+    name: ${{ matrix.prueba }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        prueba: [ciclo, comparar]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: microsoft
+          java-version: '21'
+      - name: Encender, medir, respaldar y restaurar
+        if: matrix.prueba == 'ciclo'
+        shell: powershell
+        run: ./pruebas/ciclo.ps1 -Carpeta C:\mc-prueba
+      - name: Comparar sin y con optimizaciones
+        if: matrix.prueba == 'comparar'
+        shell: powershell
+        run: |
+          (Get-Content config.psd1 -Raw -Encoding UTF8).Replace('C:\MinecraftServer', 'C:\mc-prueba') | Set-Content "$env:TEMP\c.psd1" -Encoding UTF8
+          New-Item -ItemType Directory C:\mc-prueba | Out-Null
+          Set-Content C:\mc-prueba\eula.txt 'eula=true' -Encoding Ascii
+          ./servidor/revisar.ps1 -Config "$env:TEMP\c.psd1"
+          ./servidor/instalar.ps1 -Config "$env:TEMP\c.psd1"
+          if ($LASTEXITCODE) { exit 1 }
+          ./servidor/comparar.ps1 -Config "$env:TEMP\c.psd1"
+      - name: Guardar registros
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: registros-${{ matrix.prueba }}
+          path: |
+            C:\mc-prueba\logs
+            C:\mc-prueba\mediciones
+            C:\mc-prueba\crash-reports
+            C:\mc-prueba\comparacion\*\logs
+          if-no-files-found: ignore

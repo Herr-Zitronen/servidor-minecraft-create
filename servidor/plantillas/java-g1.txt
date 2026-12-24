@@ -1,0 +1,10 @@
+-XX:+UseG1GC
+-XX:+UnlockExperimentalVMOptions
+-XX:MaxGCPauseMillis=130
+-XX:+ParallelRefProcEnabled
+-XX:+DisableExplicitGC
+-XX:G1HeapRegionSize=8M
+-XX:G1NewSizePercent=28
+-XX:G1MaxNewSizePercent=50
+-XX:G1ReservePercent=15
+-XX:InitiatingHeapOccupancyPercent=20

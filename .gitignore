@@ -1,0 +1,12 @@
+# Nunca versionar mundos, binarios ni datos de jugadores
+dist/
+*.jar
+*.mrpack
+*.zip
+world/
+respaldos/
+mediciones/
+whitelist.json
+ops.json
+*.log
+.env*
