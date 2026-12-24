@@ -21,7 +21,7 @@ function Invoke-Zona([string]$Id, [int]$Radio) {
 }
 function Test-Estructuras {
     $lista = @(
-        @('fortaleza (portal del End)', 'overworld', 'minecraft:stronghold'),
+        @('fortaleza (portal del End)', 'overworld', 'betterstrongholds:stronghold'),
         @('Cataclysm: pirámide maldita', 'overworld', 'cataclysm:cursed_pyramid'),
         @('Cataclysm: prisión helada', 'overworld', 'cataclysm:frosted_prison'),
         @('Cataclysm: acrópolis', 'overworld', 'cataclysm:acropolis'),
@@ -33,7 +33,7 @@ function Test-Estructuras {
     foreach ($e in $lista) {
         $desde = Get-FinLog $c.Log
         Send-Orden $c "execute in minecraft:$($e[1]) run locate structure $($e[2])"
-        $t = Wait-Log $c 'The nearest .+ is at \[|Could not find a structure|There is no structure' $desde 170
+        $t = Wait-Log $c 'The nearest .+ is at \[|Could not find a structure|There is no structure|Use /locate structure' $desde 170
         if ($t -match 'is at \[(-?\d+), [^,]+, (-?\d+)\]' -and [math]::Max([math]::Abs([int]$Matches[1]), [math]::Abs([int]$Matches[2])) -lt $c.RadioMundo) {
             Write-Ok "$($e[0]) dentro del borde, en $($Matches[1]), $($Matches[2])"
         } else { $fuera++; Write-Aviso "$($e[0]) fuera del borde o no encontrada" }
@@ -48,8 +48,10 @@ if ($Muestra) {
     $radio = [math]::Min(400, $c.RadioMundo)
     $desde = Get-FinLog $c.Log; Send-Orden $c 'save-all flush'; [void](Wait-Log $c 'Saved the game' $desde 300)
     $antes = Get-TamanoMundo
-    $seg = Invoke-Zona 'minecraft:overworld' $radio
+    $inicio = Get-Date
+    [void](Invoke-Zona 'minecraft:overworld' $radio)
     $desde = Get-FinLog $c.Log; Send-Orden $c 'save-all flush'; [void](Wait-Log $c 'Saved the game' $desde 300)
+    $seg = ((Get-Date) - $inicio).TotalSeconds   # incluye la escritura en disco
     $mb = ((Get-TamanoMundo) - $antes) / 1MB
     $factor = ($zonas | ForEach-Object { Get-Chunks $_.Radio } | Measure-Object -Sum).Sum / (Get-Chunks $radio)
     Write-Host ('Muestra: {0:N0} chunks, {1:N0} s, {2:N0} MB' -f (Get-Chunks $radio), $seg, $mb)

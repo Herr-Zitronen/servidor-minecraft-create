@@ -145,7 +145,11 @@ function Start-Java([string]$Java, [string]$Carpeta, [string[]]$OpcionesJava) {
     $i.WorkingDirectory = $Carpeta
     $i.UseShellExecute = $false
     $i.RedirectStandardInput = $true
-    [Diagnostics.Process]::Start($i)
+    # Con la consola en UTF-8, .NET antepone un BOM invisible y Minecraft ignora la primera orden.
+    try { [Console]::InputEncoding = $script:Utf8 } catch [IO.IOException] { }   # sin consola
+    $p = [Diagnostics.Process]::Start($i)
+    Send-Consola $p ''   # si aun así hubiera BOM, lo absorbe esta línea vacía
+    $p
 }
 function Send-Consola($Proceso, [string]$Orden) {
     $b = $script:Utf8.GetBytes($Orden + "`n")

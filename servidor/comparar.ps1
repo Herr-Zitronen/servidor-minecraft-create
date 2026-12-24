@@ -21,6 +21,7 @@ function Wait-Texto($P, [string]$Log, [string]$Patron, [long]$Desde, [int]$Seg) 
     while ((Get-Date) -lt $fin) {
         $t = Read-LogDesde $Log $Desde
         if ($t -match $Patron) { return $t }
+        if ($t -match 'Unknown or incomplete command.*\s.*chunky') { throw "El servidor no reconoció una orden. Revisa $Log" }
         if ($P.HasExited) { throw "El servidor de prueba se cerró. Revisa $Log" }
         Start-Sleep -Milliseconds 300
     }
@@ -45,7 +46,7 @@ $res = foreach ($pf in $perfiles) {
         $arranque = ((Get-Date) - $t0).TotalSeconds
         $pos = Get-FinLog $log; $t1 = Get-Date
         Send-Consola $p "chunky start minecraft:overworld square 0 0 $RadioGeneracion"
-        [void](Wait-Texto $p $log 'Task finished for minecraft:overworld' $pos 1800)
+        [void](Wait-Texto $p $log 'Task finished for minecraft:overworld' $pos 900)
         $gen = ((Get-Date) - $t1).TotalSeconds
         # 256 chunks siempre activos y 300 criaturas: carga fija de lógica e inteligencia artificial.
         Send-Consola $p 'forceload add -128 -128 127 127'

@@ -17,7 +17,7 @@ jobs:
   probar:
     name: ${{ matrix.prueba }}
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
