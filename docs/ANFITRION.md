@@ -1,13 +1,21 @@
 # Guía del anfitrión
 
-Tu PC ejecutará el servidor. Nadie necesita abrir puertos del router. Mientras esté encendido, evita jugar en ese mismo equipo: con 16 GB, el servidor y el juego compiten por la RAM.
+Tu PC ejecutará el servidor. Nadie necesita abrir puertos del router. Mientras esté encendido, evita jugar en ese mismo equipo: el servidor y el juego compiten por la RAM.
+
+**Si tu PC tiene 8 GB:**
+
+- Úsala solo como servidor y juega desde otra. No caben las dos cosas.
+- Antes de encender, reiníciala y cierra navegador, Discord y lanzadores. Conéctala a la corriente.
+- No desactives el archivo de paginación de Windows.
+- Genera el mundo completo antes de jugar (paso 4). Crear terreno durante la partida puede causar tirones.
+- Con 8 a 10 jugadores no está garantizado que vaya fluido: lo decide la medición con jugadores. Si no alcanza, amplía a 16 GB o usa otra PC como anfitrión.
 
 ## 1. Preparar
 
 1. Descarga `KitServidor-*.zip` desde [Releases](https://github.com/Herr-Zitronen/servidor-minecraft-create/releases/latest). Clic derecho > **Propiedades** > marca **Desbloquear** si aparece, y descomprímelo en una carpeta fija, por ejemplo `Documentos\KitServidor`.
 2. Abre `1-Revisar.bat`. No cambia nada: solo indica si la RAM y el disco alcanzan. **Haz una captura y envíala.**
 
-El mundo y los respaldos se guardarán en `C:\MinecraftServer`. La carpeta y la memoria se cambian en `config.psd1`.
+El mundo y los respaldos se guardarán en `C:\MinecraftServer`. La carpeta se cambia en `config.psd1`. La memoria se elige sola según tu RAM; si vas a jugar en esa misma PC, pon `JuegaAqui = $true`.
 
 ## 2. Tailscale (red privada)
 
@@ -40,6 +48,8 @@ El mundo y los respaldos se guardarán en `C:\MinecraftServer`. La carpeta y la 
 
 No añadas ni quites mods después de este paso: podría dañar el mundo.
 
+**Generarlo en otra PC más potente:** instala allí este mismo kit. Si no usa Tailscale, pon `DireccionIP = '127.0.0.1'` en su `config.psd1`. Genera el mundo y apaga. Copia el `.zip` más reciente de `C:\MinecraftServer\respaldos` a la misma carpeta de la PC anfitriona y abre `Restaurar.bat`.
+
 ## 5. Autorizar jugadores
 
 En la ventana del servidor, escribe una línea por persona con su nombre exacto de Minecraft Java:
@@ -71,11 +81,13 @@ Al apagar se crea un respaldo comprobado y se conservan los 7 más recientes. **
 - **TPS:** actualizaciones por segundo. Lo ideal es 20.
 - **MSPT:** milisegundos que tarda cada actualización. Debe quedar por debajo de 50, también en el percentil 95 (`95%ile`).
 
-Si se superan los 50 ms con jugadores, baja primero `simulation-distance` a 5 y luego `view-distance` a 7 en `C:\MinecraftServer\server.properties`. Reinicia y vuelve a medir.
+Si se superan los 50 ms con jugadores, baja de uno en uno `DistanciaSimulacion` y luego `DistanciaVision` en `config.psd1` (quita el `#` inicial). Reinicia y vuelve a medir. No las cambies en `server.properties`: se reescriben al encender.
+
+`Medir.bat` también anota la RAM libre y las **páginas/s** leídas del disco. Si las páginas/s se mantienen altas en varias mediciones mientras hay tirones, probablemente falta RAM.
 
 ## Problemas comunes
 
-- **«No hay memoria suficiente»:** cierra el navegador y otros programas.
+- **«No hay memoria suficiente»:** el mensaje enumera los programas que más ocupan. Ciérralos o reinicia la PC.
 - **«Tailscale no está conectado»:** ábrelo e inicia sesión.
 - **Un amigo no puede entrar:** comprueba que aceptó el enlace, que está en la whitelist y que el paso 3.2 no muestra avisos.
 

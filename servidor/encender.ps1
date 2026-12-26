@@ -10,15 +10,16 @@ $eula = Join-Path $c.Carpeta 'eula.txt'
 if (-not ((Test-Path -LiteralPath $eula) -and (Get-Content -LiteralPath $eula -Raw) -match '(?m)^eula=true')) { throw 'Falta aceptar la licencia. Ejecuta Instalar.bat.' }
 if (Test-MundoEnUso $c) { throw 'Otro proceso de Java está usando este mundo. Ciérralo antes de continuar.' }
 
-$m = Get-Memoria; $necesita = $c.MemoriaMB + $c.MargenJavaMB
-if ([math]::Min($m.LibreMB, $m.CommitLibreMB) -lt $necesita) {
-    throw ('No hay memoria suficiente: se necesitan {0:N1} GB; hay {1:N1} GB de RAM libre y {2:N1} GB reservables. Cierra programas o baja MemoriaMB en config.psd1.' -f ($necesita/1KB), ($m.LibreMB/1KB), ($m.CommitLibreMB/1KB))
-}
+$problema = Get-ProblemaMemoria $c (Get-Memoria)
+if ($problema) { throw $problema }
 $disco = Get-DiscoLibreGB $c.Carpeta
 if ($disco -lt $c.DiscoLibreMinimoGB) { throw "Solo quedan $disco GB libres en disco; el mínimo es $($c.DiscoLibreMinimoGB) GB." }
 
 $ip = Resolve-DireccionIP $c
-Set-Propiedades (Join-Path $c.Carpeta 'server.properties') @{ 'server-ip' = $ip; 'server-port' = $c.Puerto }
+Set-Propiedades (Join-Path $c.Carpeta 'server.properties') @{ 'server-ip' = $ip; 'server-port' = $c.Puerto; 'view-distance' = $c.DistanciaVision; 'simulation-distance' = $c.DistanciaSimulacion }
+if (-not (Test-Path -LiteralPath (Join-Path $c.Mundo 'kit-pregenerado.txt'))) {
+    Write-Aviso 'El mundo no está pregenerado. Antes de jugar, ejecuta "6-Pregenerar mundo.bat" para evitar tirones.'
+}
 New-Item -ItemType Directory -Force $c.Cola | Out-Null
 Get-ChildItem -LiteralPath $c.Cola -File | Remove-Item   # órdenes de una sesión anterior
 

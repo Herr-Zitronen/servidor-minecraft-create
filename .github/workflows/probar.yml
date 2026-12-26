@@ -17,11 +17,11 @@ jobs:
   probar:
     name: ${{ matrix.prueba }}
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        prueba: [ciclo, comparar]
+        prueba: [ciclo, comparar, perfiles]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -36,17 +36,24 @@ jobs:
         if: matrix.prueba == 'ciclo'
         shell: powershell
         run: ./pruebas/ciclo.ps1 -Carpeta C:\mc-prueba
-      - name: Comparar sin y con optimizaciones
-        if: matrix.prueba == 'comparar'
+      - name: Probar la elección de perfil
+        if: matrix.prueba == 'perfiles'
+        shell: powershell
+        run: ./pruebas/perfiles.ps1
+      - name: Comparar rendimiento (optimizaciones o perfiles)
+        if: matrix.prueba != 'ciclo'
         shell: powershell
         run: |
-          (Get-Content config.psd1 -Raw -Encoding UTF8).Replace('C:\MinecraftServer', 'C:\mc-prueba') | Set-Content "$env:TEMP\c.psd1" -Encoding UTF8
+          $t = (Get-Content config.psd1 -Raw -Encoding UTF8).Replace('C:\MinecraftServer', 'C:\mc-prueba') -replace "(MemoriaMB\s*=\s*)'auto'", '${1}6144'
+          if ($t -notmatch 'MemoriaMB\s*=\s*6144') { throw 'No se pudo fijar MemoriaMB en la configuración de prueba.' }
+          $t | Set-Content "$env:TEMP\c.psd1" -Encoding UTF8
           New-Item -ItemType Directory C:\mc-prueba | Out-Null
           Set-Content C:\mc-prueba\eula.txt 'eula=true' -Encoding Ascii
           ./servidor/revisar.ps1 -Config "$env:TEMP\c.psd1"
           ./servidor/instalar.ps1 -Config "$env:TEMP\c.psd1"
           if ($LASTEXITCODE) { exit 1 }
-          ./servidor/comparar.ps1 -Config "$env:TEMP\c.psd1"
+          $mas = @{ Perfiles = '${{ matrix.prueba }}' -eq 'perfiles' }
+          ./servidor/comparar.ps1 -Config "$env:TEMP\c.psd1" @mas
       - name: Guardar registros
         if: always()
         uses: actions/upload-artifact@v7

@@ -22,7 +22,15 @@ Las versiones exactas y sus hashes están en [`mods.lock.json`](mods.lock.json).
 
 ## Requisitos del anfitrión
 
-Windows 10 u 11, 16 GB de RAM (el servidor usa 6 GB para el juego y alrededor de 1,5 GB más para Java) y 15 GB libres en disco.
+Windows 10 u 11 y 15 GB libres en disco. El kit elige la memoria y las distancias según la RAM:
+
+| RAM del equipo | Solo servidor | Servidor y juego en la misma PC |
+|---|---|---|
+| 8 GB | Perfil `minimo`, sin garantía con 8 a 10 jugadores | No es viable |
+| 12 GB | Perfil `completo` | No es viable |
+| 16 GB | Perfil `completo` (recomendado) | Perfil `medio` |
+
+Los mods son los mismos en todos los perfiles.
 
 ## Qué está comprobado
 

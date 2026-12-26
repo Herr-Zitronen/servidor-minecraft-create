@@ -7,6 +7,26 @@ Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $script:Kit = Split-Path -Parent $PSScriptRoot
 $script:Utf8 = New-Object System.Text.UTF8Encoding($false)
 
+# Perfiles de memoria, de mayor a menor (MB y distancias en chunks).
+$script:TablaPerfiles = @(
+    @{ Nombre = 'completo'; MemoriaMB = 6144; MargenJavaMB = 1536; DistanciaVision = 8; DistanciaSimulacion = 6 },
+    @{ Nombre = 'medio';    MemoriaMB = 4096; MargenJavaMB = 1536; DistanciaVision = 7; DistanciaSimulacion = 5 },
+    @{ Nombre = 'minimo';   MemoriaMB = 3072; MargenJavaMB = 1280; DistanciaVision = 6; DistanciaSimulacion = 4 })
+$script:ReservaWindowsMB = 3072
+$script:ClienteMB = 5632   # el juego abierto en la misma PC
+
+# RAM total que debe tener el equipo para un servidor de ese tamaño.
+function Get-RamEquipo([int]$ServidorMB, [bool]$JuegaAqui) {
+    $ServidorMB + $script:ReservaWindowsMB + $(if ($JuegaAqui) { $script:ClienteMB } else { 0 })
+}
+
+function Select-Perfil([int]$TotalMB, [bool]$JuegaAqui) {
+    foreach ($pf in $script:TablaPerfiles) {
+        if ((Get-RamEquipo ($pf.MemoriaMB + $pf.MargenJavaMB) $JuegaAqui) -le $TotalMB) { return $pf }
+    }
+    $null
+}
+
 function Read-Configuracion([string]$Ruta) {
     if (-not $Ruta) { $Ruta = Join-Path $script:Kit 'config.psd1' }
     $c = Import-PowerShellDataFile -LiteralPath $Ruta
@@ -17,6 +37,27 @@ function Read-Configuracion([string]$Ruta) {
     $c.Mediciones = Join-Path $c.Carpeta 'mediciones'
     $c.Mundo      = Join-Path $c.Carpeta 'world'
     $c.Log        = Join-Path $c.Carpeta 'logs\latest.log'
+
+    $c.JuegaAqui = [bool]$c.JuegaAqui
+    $nombre = 'manual'; $pf = $null
+    if ($c.Perfil) {
+        $pf = $script:TablaPerfiles | Where-Object { $_.Nombre -eq $c.Perfil }
+        if (-not $pf) { throw "El perfil '$($c.Perfil)' de config.psd1 no existe. Usa 'completo', 'medio' o 'minimo'." }
+        $nombre = $pf.Nombre
+    } elseif (-not $c.ContainsKey('MemoriaMB') -or $c.MemoriaMB -eq 'auto') {
+        $pf = Select-Perfil (Get-Memoria).TotalMB $c.JuegaAqui
+        if ($pf) { $nombre = $pf.Nombre }
+        # Sin perfil posible no se falla aquí: apagar o restaurar también leen la configuración.
+        else { $pf = $script:TablaPerfiles[-1]; $nombre = 'ninguno' }
+    }
+    $c.Perfil = $nombre
+    if ($pf) { $c.MemoriaMB = $pf.MemoriaMB; $c.MargenJavaMB = $pf.MargenJavaMB }
+    else {
+        $c.MemoriaMB = [int]$c.MemoriaMB
+        if (-not $c.ContainsKey('MargenJavaMB')) { $c.MargenJavaMB = 1536 }
+        $pf = $script:TablaPerfiles[0]   # distancias del perfil completo
+    }
+    foreach ($k in 'DistanciaVision', 'DistanciaSimulacion') { if (-not $c.ContainsKey($k)) { $c[$k] = $pf[$k] } }
     $c
 }
 
@@ -33,6 +74,24 @@ function Get-Memoria {
         # "Commit": memoria que Windows aún puede prometer (RAM + archivo de paginación).
         CommitLibreMB = [int]($o.FreeVirtualMemory / 1KB)
     }
+}
+
+# $null si se puede encender; si no, la explicación.
+function Get-ProblemaMemoria($c, $m) {
+    $necesita = $c.MemoriaMB + $c.MargenJavaMB
+    if ($c.Perfil -eq 'ninguno') {
+        $t = 'La RAM total de este equipo ({0:N1} GB) no alcanza: el perfil mínimo necesita {1:N1} GB.' -f ($m.TotalMB/1KB), ((Get-RamEquipo $necesita $c.JuegaAqui)/1KB)
+        if ($c.JuegaAqui) { $t += ' Juega desde otra PC y pon JuegaAqui=$false en config.psd1.' }
+        return $t
+    }
+    if ([math]::Min($m.LibreMB, $m.CommitLibreMB) -ge $necesita) { return $null }
+    $mayores = Get-Process | Where-Object ProcessName -notin 'Memory Compression', 'svchost' | Group-Object ProcessName |
+        ForEach-Object { [pscustomobject]@{ Nombre = $_.Name; MB = ($_.Group | Measure-Object WorkingSet64 -Sum).Sum / 1MB } } |
+        Sort-Object MB -Descending | Select-Object -First 5 | ForEach-Object { '  {0}: {1:N0} MB' -f $_.Nombre, $_.MB }
+    $menor = $script:TablaPerfiles[-1]
+    ('No hay memoria suficiente: se necesitan {0:N1} GB; hay {1:N1} GB de RAM libre y {2:N1} GB reservables. Cierra programas o reinicia la PC.' -f ($necesita/1KB), ($m.LibreMB/1KB), ($m.CommitLibreMB/1KB)) +
+        $(if ($c.MemoriaMB -gt $menor.MemoriaMB) { " También puedes poner Perfil = 'minimo' en config.psd1." }) +
+        "`nLos programas que más memoria usan:`n" + ($mayores -join "`n")
 }
 
 function Get-DiscoLibreGB([string]$Ruta) {
